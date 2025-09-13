@@ -1,0 +1,54 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("MONGODB_URI")
+}
+import mongoose, { Schema, Document } from "mongoose";
+
+export interface IUser extends Document {
+  userId: mongoose.Types.ObjectId; // Auto-generated
+  name: string;
+  email: string;
+  password: string;
+  createdAt: Date;
+}
+
+const UserSchema: Schema = new Schema<IUser>(
+  {
+    name: {
+      type: String,
+      required: true,
+      minlength: 3,
+      trim: true,
+    },
+    email: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+    },
+    password: {
+      type: String,
+      required: true,
+      minlength: 6,
+    },
+    createdAt: {
+      type: Date,
+      default: Date.now,
+    },
+  },
+  { timestamps: true } // adds createdAt & updatedAt automatically
+);
+
+export default mongoose.models.User || mongoose.model<IUser>("User", UserSchema);
