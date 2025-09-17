@@ -1,48 +1,47 @@
 "use client";
 import { useState } from "react";
-import axios from "axios";
 import { useRouter } from "next/navigation";
+import { z } from "zod";
+import axios from "axios";
+import AuthLayout from "@/components/AuthLayout";
+
+const forgotSchema = z.object({
+  email: z.string().email("Invalid email"),
+});
 
 export default function ForgotPasswordPage() {
-  const [email, setEmail] = useState("");
-  const [msg, setMsg] = useState("");
   const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState("");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setMsg("");
+
+    const result = forgotSchema.safeParse({ email });
+    if (!result.success) {
+      setError(result.error.errors[0].message);
+      return;
+    }
 
     try {
-      const res = await axios.post("/api/auth/forgot-password", { email });
-      setMsg("✅ Reset link sent to your email");
-      setTimeout(() => router.push("/login"), 3000);
+      const res = await axios.post("/api/forgot-password", { email });
+      alert(res.data.message || "Email found ✅ Redirecting...");
+      router.push("/reset-password?email=" + encodeURIComponent(email));
     } catch (err) {
-      setMsg("❌ " + (err.response?.data?.error || "Something went wrong"));
+      alert(err.response?.data?.error || "Something went wrong ❌");
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-green-200 via-blue-200 to-purple-300 p-6">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-2xl">
-        <h1 className="text-black text-center text-3xl font-bold mb-6">🔑 Forgot Password</h1>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Enter your email"
-            required
-            className="text-black w-full p-3 border rounded-xl"
-          />
-          <button
-            type="submit"
-            className="w-full py-3 bg-gradient-to-r from-purple-500 to-indigo-500 text-white rounded-xl font-semibold"
-          >
-            Send Reset Link
-          </button>
-        </form>
-        {msg && <p className="text-black mt-4 text-center">{msg}</p>}
-      </div>
-    </div>
+    <AuthLayout title="Forgot Password" subtitle="Enter your registered email.">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <input type="email" placeholder="Enter your email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full p-3 border rounded-lg" />
+        {error && <p className="text-red-500 text-sm">{error}</p>}
+
+        <button type="submit" className="w-full bg-green-600 text-white py-3 rounded-lg font-semibold hover:bg-green-700 transition">
+          Submit
+        </button>
+      </form>
+    </AuthLayout>
   );
 }

@@ -1,29 +1,26 @@
-import { NextResponse } from "next/server";
+// app/api/reset-password/route.js
 import connectDB from "@/lib/mongoose";
 import User from "@/models/User";
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
 
 export async function POST(req) {
   try {
     await connectDB();
-    const { token, newPassword } = await req.json();
+    const { email, password } = await req.json();
 
-    // verify token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(decoded.id);
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const user = await User.findOneAndUpdate(
+      { email },
+      { password: hashedPassword }
+    );
+
     if (!user) {
-      return NextResponse.json({ error: "Invalid token" }, { status: 400 });
+      return new Response(JSON.stringify({ error: "User not found" }), { status: 404 });
     }
 
-    // hash new password
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-    user.password = hashedPassword;
-    await user.save();
-
-    return NextResponse.json({ message: "Password updated successfully" }, { status: 200 });
-  } catch (error) {
-    console.error("Reset Password Error:", error);
-    return NextResponse.json({ error: "Invalid or expired token" }, { status: 400 });
+    return new Response(JSON.stringify({ message: "Password updated" }), { status: 200 });
+  } catch (err) {
+    return new Response(JSON.stringify({ error: "Server error" }), { status: 500 });
   }
 }

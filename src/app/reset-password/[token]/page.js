@@ -1,49 +1,67 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { z } from "zod";
 import axios from "axios";
+import AuthLayout from "@/components/AuthLayout";
 
-export default function ResetPasswordPage({ params }) {
-  const { token } = params;
-  const [password, setPassword] = useState("");
-  const [msg, setMsg] = useState("");
+const resetSchema = z
+  .object({
+    password: z.string().min(6, "Password must be at least 6 characters"),
+    confirmPassword: z.string().min(6, "Confirm Password is required"),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
+
+export default function ResetPasswordPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const email = searchParams.get("email");
+  const [formData, setFormData] = useState({ password: "", confirmPassword: "" });
+  const [errors, setErrors] = useState({});
+
+  const handleChange = (e) =>
+    setFormData({ ...formData, [e.target.name]: e.target.value });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setMsg("");
+    const result = resetSchema.safeParse(formData);
+    if (!result.success) {
+      const formErrors = {};
+      result.error.errors.forEach((err) => {
+        formErrors[err.path[0]] = err.message;
+      });
+      setErrors(formErrors);
+      return;
+    }
 
     try {
-      const res = await axios.post(`/api/auth/reset-password/${token}`, { password });
-      setMsg("✅ Password reset successful! Redirecting to login...");
-      setTimeout(() => router.push("/login"), 2000);
+      const res = await axios.post("/api/reset-password", {
+        email,
+        password: formData.password,
+      });
+      alert(res.data.message || "Password reset successful ✅");
+      router.push("/login");
     } catch (err) {
-      setMsg("❌ " + (err.response?.data?.error || "Something went wrong"));
+      alert(err.response?.data?.error || "Something went wrong ❌");
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-green-200 via-blue-200 to-purple-300 p-6">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-2xl">
-        <h1 className="text-black text-center text-3xl font-bold mb-6">🔐 Reset Password</h1>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter new password"
-            required
-            className="text-black w-full p-3 border rounded-xl"
-          />
-          <button
-            type="submit"
-            className="w-full py-3 bg-gradient-to-r from-purple-500 to-indigo-500 text-white rounded-xl font-semibold"
-          >
-            Reset Password
-          </button>
-        </form>
-        {msg && <p className="text-black mt-4 text-center">{msg}</p>}
-      </div>
-    </div>
+    <AuthLayout title="Reset Password" subtitle={`for ${email}`}>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <input type="password" name="password" placeholder="New Password" value={formData.password} onChange={handleChange} className="w-full p-3 border rounded-lg" />
+        {errors.password && <p className="text-red-500 text-sm">{errors.password}</p>}
+
+        <input type="password" name="confirmPassword" placeholder="Confirm Password" value={formData.confirmPassword} onChange={handleChange} className="w-full p-3 border rounded-lg" />
+        {errors.confirmPassword && <p className="text-red-500 text-sm">{errors.confirmPassword}</p>}
+
+        <button type="submit" className="w-full bg-green-600 text-white py-3 rounded-lg font-semibold hover:bg-green-700 transition">
+          Reset Password
+        </button>
+      </form>
+    </AuthLayout>
   );
 }

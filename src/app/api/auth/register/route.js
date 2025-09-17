@@ -1,56 +1,53 @@
+// app/api/register/route.js
 import connectDB from "@/lib/mongoose";
 import User from "@/models/User";
+import Role from "@/models/Role";
 import bcrypt from "bcryptjs";
 
 export async function POST(req) {
-  await connectDB();
-
   try {
-    const { name, email, password, phone, address } = await req.json();
-    console.log("Register data received:", { name, email, password, phone, address });
+    await connectDB();
+    const { name, email, password, phone, address, roleName } = await req.json();
 
-    if (!name || !email || !password || !phone || !address) {
+    // Check if email exists
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
       return new Response(
-        JSON.stringify({ error: "All fields are required" }),
+        JSON.stringify({ error: "Email already exists" }),
         { status: 400 }
       );
     }
 
-    // Check if user already exists
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
+    // Find role by roleName
+    const role = await Role.findOne({ roleName });
+    if (!role) {
       return new Response(
-        JSON.stringify({ error: "User with this email already exists" }),
-        { status: 409 }
+        JSON.stringify({ error: "Invalid role" }),
+        { status: 400 }
       );
     }
 
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Create new user
-    const user = await User.create({
+    // Save new user
+    const newUser = new User({
       name,
       email,
       password: hashedPassword,
       phone,
       address,
-      roleName: "Customer", // all registered users are Customers
+      roleId: role._id,
     });
 
-    
-   
+    await newUser.save();
 
     return new Response(
-      JSON.stringify({ ok: true, message: "User registered successfully" }),
+      JSON.stringify({ message: "User registered successfully" }),
       { status: 201 }
     );
   } catch (err) {
-    console.error("Register error:", err);
-    return new Response(
-      JSON.stringify({ error: "Something went wrong" }),
-      { status: 500 }
-    );
+    console.error("Register Error:", err);
+    return new Response(JSON.stringify({ error: "Server error" }), { status: 500 });
   }
-
 }
