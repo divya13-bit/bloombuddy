@@ -19,10 +19,21 @@ const registerSchema = z.object({
     .regex(/[0-9]/, "Must contain a number"),
   phone: z.string().min(10, "Phone must be at least 10 digits"),
   address: z.string().min(5, "Address too short"),
+   roleName: z.enum(["Customer", "NurseryOwner"]),
 });
 
 export default function RegisterPage() {
   const router = useRouter();
+    const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    password: "",
+    phone: "",
+    address: "",
+    roleName: "Customer",
+  });
+  const [errors, setErrors] = useState({});
+
   const [msg, setMsg] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
@@ -56,7 +67,7 @@ export default function RegisterPage() {
         className="w-full max-w-md rounded-2xl bg-white p-8 shadow-2xl"
       >
         <h1 className="text-black text-center text-3xl font-bold mb-6">
-          🌱 Create Your Account
+          🌱 BloomBuddy
         </h1>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -121,6 +132,10 @@ export default function RegisterPage() {
             />
             {errors.address && <p className="text-red-500 text-sm mt-1">{errors.address.message}</p>}
           </div>
+         <select name="roleName" value={formData.roleName} onChange={handleChange} className="w-full p-3 border rounded-lg">
+          <option value="Customer">Register as Customer</option>
+          <option value="NurseryOwner">Register as Nursery Owner</option>
+         </select>
 
           {/* Submit */}
           <motion.button
